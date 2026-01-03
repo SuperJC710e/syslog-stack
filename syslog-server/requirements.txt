@@ -1,0 +1,2 @@
+# No external dependencies required for the syslog server
+# Uses only Python standard library modules

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Syslog Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #4ec9b0;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .controls {
+            background: #252526;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #0e639c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #1177bb;
+        }
+
+        button.active {
+            background: #4ec9b0;
+        }
+
+        .stats {
+            background: #252526;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-label {
+            color: #858585;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            color: #4ec9b0;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .log-container {
+            background: #252526;
+            border-radius: 8px;
+            padding: 15px;
+            height: calc(100vh - 360px);
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #2d2d30;
+            border-radius: 4px;
+            border-left: 3px solid #4ec9b0;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .log-entry:hover {
+            background: #333337;
+        }
+
+        .log-entry.severity-EMERG,
+        .log-entry.severity-ALERT,
+        .log-entry.severity-CRIT {
+            border-left-color: #f44747;
+        }
+
+        .log-entry.severity-ERROR {
+            border-left-color: #ff8800;
+        }
+
+        .log-entry.severity-WARNING {
+            border-left-color: #ffcc00;
+        }
+
+        .log-entry.severity-NOTICE {
+            border-left-color: #4ec9b0;
+        }
+
+        .log-entry.severity-INFO {
+            border-left-color: #569cd6;
+        }
+
+        .log-entry.severity-DEBUG {
+            border-left-color: #858585;
+        }
+
+        .log-timestamp {
+            color: #858585;
+            margin-right: 10px;
+        }
+
+        .log-source {
+            color: #569cd6;
+            margin-right: 10px;
+        }
+
+        .log-protocol {
+            color: #c586c0;
+            margin-right: 10px;
+            font-size: 11px;
+        }
+
+        .log-severity {
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-right: 10px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .severity-EMERG, .severity-ALERT, .severity-CRIT {
+            background: #f44747;
+            color: white;
+        }
+
+        .severity-ERROR {
+            background: #ff8800;
+            color: white;
+        }
+
+        .severity-WARNING {
+            background: #ffcc00;
+            color: #000;
+        }
+
+        .severity-NOTICE {
+            background: #4ec9b0;
+            color: #000;
+        }
+
+        .severity-INFO {
+            background: #569cd6;
+            color: white;
+        }
+
+        .severity-DEBUG {
+            background: #858585;
+            color: white;
+        }
+
+        .log-facility {
+            color: #dcdcaa;
+            margin-right: 10px;
+            font-size: 11px;
+        }
+
+        .log-message {
+            color: #d4d4d4;
+        }
+
+        .no-logs {
+            text-align: center;
+            color: #858585;
+            padding: 40px;
+            font-size: 16px;
+        }
+
+        .auto-scroll-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #4ec9b0;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .auto-scroll-indicator.off {
+            background: #858585;
+        }
+
+        input[type="text"], select {
+            background: #3c3c3c;
+            border: 1px solid #555;
+            color: #d4d4d4;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        select {
+            cursor: pointer;
+        }
+
+        input[type="text"]:focus, select:focus {
+            outline: none;
+            border-color: #0e639c;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📡 Syslog Viewer</h1>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">Total Logs</div>
+                <div class="stat-value" id="total-logs">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Displayed</div>
+                <div class="stat-value" id="filtered-logs">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Sources</div>
+                <div class="stat-value" id="sources-count">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Last Update</div>
+                <div class="stat-value" id="last-update">-</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="filter-group">
+                <input type="text" id="filter" placeholder="Search logs...">
+                <select id="severity-filter">
+                    <option value="">All Severities</option>
+                    <option value="EMERG">EMERG</option>
+                    <option value="ALERT">ALERT</option>
+                    <option value="CRIT">CRIT</option>
+                    <option value="ERROR">ERROR</option>
+                    <option value="WARNING">WARNING</option>
+                    <option value="NOTICE">NOTICE</option>
+                    <option value="INFO">INFO</option>
+                    <option value="DEBUG">DEBUG</option>
+                </select>
+                <select id="source-filter">
+                    <option value="">All Sources</option>
+                </select>
+            </div>
+            <button onclick="toggleSort()" id="sort-btn">Sort: Newest First</button>
+            <button onclick="clearLogs()">Clear Display</button>
+            <button onclick="toggleAutoScroll()" id="auto-scroll-btn">
+                <span class="auto-scroll-indicator" id="auto-scroll-indicator"></span>
+                Auto-scroll: ON
+            </button>
+            <button onclick="refreshLogs()">Refresh</button>
+        </div>
+
+        <div class="log-container" id="log-container">
+            <div class="no-logs">Waiting for syslog messages...</div>
+        </div>
+    </div>
+
+    <script>
+        let autoScroll = true;
+        let allLogs = [];
+        let filterText = '';
+        let severityFilter = '';
+        let sourceFilter = '';
+        let sortReverse = true;
+
+        function toggleAutoScroll() {
+            autoScroll = !autoScroll;
+            const btn = document.getElementById('auto-scroll-btn');
+            if (autoScroll) {
+                btn.innerHTML = '<span class="auto-scroll-indicator"></span>Auto-scroll: ON';
+            } else {
+                btn.innerHTML = '<span class="auto-scroll-indicator off"></span>Auto-scroll: OFF';
+            }
+        }
+
+        function toggleSort() {
+            sortReverse = !sortReverse;
+            const btn = document.getElementById('sort-btn');
+            btn.textContent = sortReverse ? 'Sort: Newest First' : 'Sort: Oldest First';
+            const filtered = filterLogs();
+            renderLogs(filtered);
+        }
+
+        function clearLogs() {
+            document.getElementById('log-container').innerHTML = '<div class="no-logs">Display cleared. Logs are still being received.</div>';
+            allLogs = [];
+            updateStats();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderLogs(logs) {
+            const container = document.getElementById('log-container');
+
+            if (logs.length === 0) {
+                container.innerHTML = '<div class="no-logs">No logs match the current filter.</div>';
+                return;
+            }
+
+            const sortedLogs = [...logs];
+            if (sortReverse) {
+                sortedLogs.reverse();
+            }
+
+            let html = '';
+            sortedLogs.forEach(log => {
+                const severity = log.severity || 'unknown';
+                const facility = log.facility || '';
+                const protocol = log.protocol || '';
+
+                html += `
+                    <div class="log-entry severity-${severity}">
+                        <span class="log-timestamp">[${escapeHtml(log.timestamp)}]</span>
+                        <span class="log-source">${escapeHtml(log.source)}</span>
+                        ${protocol ? `<span class="log-protocol">${escapeHtml(protocol)}</span>` : ''}
+                        ${severity !== 'unknown' ? `<span class="log-severity severity-${severity}">${severity}</span>` : ''}
+                        ${facility ? `<span class="log-facility">${escapeHtml(facility)}</span>` : ''}
+                        <span class="log-message">${escapeHtml(log.message)}</span>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+
+            if (autoScroll) {
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        function filterLogs() {
+            let filtered = allLogs;
+
+            if (filterText) {
+                const lower = filterText.toLowerCase();
+                filtered = filtered.filter(log =>
+                    log.message.toLowerCase().includes(lower) ||
+                    log.source.toLowerCase().includes(lower) ||
+                    log.timestamp.toLowerCase().includes(lower)
+                );
+            }
+
+            if (severityFilter) {
+                filtered = filtered.filter(log => log.severity === severityFilter);
+            }
+
+            if (sourceFilter) {
+                filtered = filtered.filter(log => log.source === sourceFilter);
+            }
+
+            return filtered;
+        }
+
+        function updateSourceFilter() {
+            const sourceSelect = document.getElementById('source-filter');
+            const currentValue = sourceSelect.value;
+
+            const sources = [...new Set(allLogs.map(log => log.source))].sort();
+
+            let html = '<option value="">All Sources</option>';
+            sources.forEach(source => {
+                html += `<option value="${escapeHtml(source)}">${escapeHtml(source)}</option>`;
+            });
+
+            sourceSelect.innerHTML = html;
+            if (sources.includes(currentValue)) {
+                sourceSelect.value = currentValue;
+            }
+        }
+
+        function updateStats() {
+            const filtered = filterLogs();
+            const sources = new Set(allLogs.map(log => log.source));
+
+            document.getElementById('total-logs').textContent = allLogs.length;
+            document.getElementById('filtered-logs').textContent = filtered.length;
+            document.getElementById('sources-count').textContent = sources.size;
+            document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+        }
+
+        async function refreshLogs() {
+            try {
+                const response = await fetch('/api/logs');
+                allLogs = await response.json();
+                updateSourceFilter();
+                const filtered = filterLogs();
+                renderLogs(filtered);
+                updateStats();
+            } catch (error) {
+                console.error('Error fetching logs:', error);
+            }
+        }
+
+        // Filter input handlers
+        document.getElementById('filter').addEventListener('input', (e) => {
+            filterText = e.target.value;
+            const filtered = filterLogs();
+            renderLogs(filtered);
+            updateStats();
+        });
+
+        document.getElementById('severity-filter').addEventListener('change', (e) => {
+            severityFilter = e.target.value;
+            const filtered = filterLogs();
+            renderLogs(filtered);
+            updateStats();
+        });
+
+        document.getElementById('source-filter').addEventListener('change', (e) => {
+            sourceFilter = e.target.value;
+            const filtered = filterLogs();
+            renderLogs(filtered);
+            updateStats();
+        });
+
+        // Auto-refresh every 2 seconds
+        setInterval(refreshLogs, 2000);
+
+        // Initial load
+        refreshLogs();
+    </script>
+</body>
+</html>
